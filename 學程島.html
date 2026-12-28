@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>海大電機學程島｜113學年度互動學程儀表板</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ocean-deep: #0f2c44;
+      --ocean-mid: #1e577a;
+      --ocean-sky: #dff3f8;
+      --coral: #ef7b45;
+      --ee-gold: #f2b84b;
+      --glass-bg: rgba(255, 255, 255, 0.88);
+      --glass-border: rgba(255, 255, 255, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(180deg, #0f2c44 0%, #174969 24%, #6cb5ce 62%, #dff3f8 100%);
+      color: #0f2c44;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 32px rgba(15, 44, 68, 0.14);
+    }
+
+    .glass-dark {
+      background: rgba(15, 44, 68, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 24px rgba(8, 25, 40, 0.28);
+    }
+
+    /* Explicit stacking & clickability for Header and Buttons */
+    .hud-header {
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      pointer-events: auto;
+    }
+
+    .hud-btn,
+    .tab-btn {
+      position: relative;
+      z-index: 201;
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Custom Modal Backdrops: strictly hidden & non-interactive when closed */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      pointer-events: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 44, 68, 0.68);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      padding: 1rem;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    /* Custom scrollbars */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 44, 68, 0.05);
+      border-radius: 99px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(30, 87, 122, 0.3);
+      border-radius: 99px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(30, 87, 122, 0.55);
+    }
+
+    /* Subtle environmental animations ONLY (Characters & bubbles remain 100% still) */
+    @keyframes waveDrift {
+      0%, 100% { transform: translateX(0px); opacity: 0.45; }
+      50% { transform: translateX(12px); opacity: 0.75; }
+    }
+    @keyframes radarPulse {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      100% { transform: scale(1.85); opacity: 0; }
+    }
+    @keyframes beamFlow {
+      to { stroke-dashoffset: -40; }
+    }
+    @keyframes lighthouseSweep {
+      0%, 100% { transform: rotate(-18deg); opacity: 0.45; }
+      50% { transform: rotate(22deg); opacity: 0.8; }
+    }
+
+    .anim-wave { animation: waveDrift 5.5s ease-in-out infinite; }
+
+    .constellation-line {
+      stroke-dasharray: 8 6;
+      animation: beamFlow 1.6s linear infinite;
+      pointer-events: none;
+    }
+
+    .radar-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: radarPulse 2.4s ease-out infinite;
+      pointer-events: none;
+    }
+
+    .lighthouse-beam {
+      transform-box: fill-box;
+      transform-origin: 0% 50%;
+      animation: lighthouseSweep 4.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* Interactive SVG Node Hover & Active States — ZERO transform/position shift */
+    .island-hotspot {
+      cursor: pointer;
+      transition: filter 0.2s ease;
+    }
+    .island-hotspot .hotspot-halo {
+      opacity: 0;
+      transition: opacity 0.2s ease, stroke-width 0.2s ease;
+      pointer-events: none;
+    }
+    .island-hotspot:hover {
+      filter: drop-shadow(0 0 8px rgba(242, 184, 75, 0.8));
+    }
+    .island-hotspot:hover .hotspot-halo {
+      opacity: 0.8;
+    }
+    .island-hotspot.is-active {
+      filter: drop-shadow(0 0 12px rgba(242, 184, 75, 0.95));
+    }
+    .island-hotspot.is-active .hotspot-halo {
+      opacity: 1;
+      stroke: #f2b84b;
+      stroke-width: 3;
+    }
+    .island-hotspot.is-recommended {
+      filter: drop-shadow(0 0 12px rgba(239, 123, 69, 0.9));
+    }
+    .island-hotspot.is-recommended .hotspot-halo {
+      opacity: 0.95;
+      stroke: #ef7b45;
+      stroke-width: 2.8;
+    }
+
+    /* Print styling for Blueprint */
+    @media print {
+      body { background: #ffffff !important; color: #0f2c44 !important; }
+      #app-shell, #toast-container, #diff-modal { display: none !important; }
+      #blueprint-modal {
+        position: static !important;
+        display: block !important;
+        background: transparent !important;
+        padding: 0 !important;
+      }
+      #blueprint-card {
+        box-shadow: none !important;
+        max-height: none !important;
+        overflow: visible !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-200 selection:text-slate-900">
+
+  <!-- Main Application Shell -->
+  <div id="app-shell" class="min-h-screen flex flex-col">
+
+    <!-- ================= TOP HUD BAR ================= -->
+    <header class="hud-header glass-dark text-white px-3 sm:px-5 py-2.5">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ef7b45] to-[#f2b84b] flex items-center justify-center shadow-md shrink-0">
+            <svg class="w-5 h-5 text-[#0f2c44]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-wide leading-tight flex items-center gap-1.5">
+              海大電機學程島
+              <span class="hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-200 border border-sky-300/30">113 學年度入學適用</span>
+            </h1>
+            <p class="text-[11px] text-sky-200/80 leading-tight">NTOU EE Curriculum Island · 自由漫遊儀表板</p>
+          </div>
+        </div>
+
+        <!-- Center: Live 137 Credits HUD -->
+        <div class="flex-1 min-w-[260px] max-w-2xl bg-white/10 rounded-2xl px-3.5 py-2 border border-white/15">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-amber-300">畢業進度</span>
+              <span id="hud-total-text" class="text-xs sm:text-sm font-extrabold tracking-tight">0 / 137 學分</span>
+              <span id="hud-percent-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-200">0%</span>
+            </div>
+            <!-- Threshold Lights -->
+            <div class="flex items-center gap-1.5 text-[10px]">
+              <span id="light-eng" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-300 border border-slate-500/40" title="英文畢業門檻">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>英文
+              </span>
+              <span id="light-swim" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-300 border border-slate-500/40" title="游泳畢業門檻">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>游泳
+              </span>
+              <span id="light-pe" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-300 border border-slate-500/40" title="四學期體育">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>體育 0/4
+              </span>
+            </div>
+          </div>
+          <!-- Progress Bar -->
+          <div class="w-full h-2 bg-slate-900/60 rounded-full overflow-hidden mb-1.5">
+            <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-[#ef7b45] via-[#f2b84b] to-emerald-400 transition-all duration-500 rounded-full" style="width: 0%"></div>
+          </div>
+          <!-- Mini Category Capsules -->
+          <div class="flex flex-wrap items-center gap-1.5 text-[10px] text-sky-100/90">
+            <span id="pill-common" class="px-2 py-0.5 rounded-full bg-white/10">共同 0/28</span>
+            <span id="pill-req" class="px-2 py-0.5 rounded-full bg-white/10">必修 0/67</span>
+            <span id="pill-core" class="px-2 py-0.5 rounded-full bg-white/10">必選修 0/15</span>
+            <span id="pill-elec" class="px-2 py-0.5 rounded-full bg-white/10">選修 0/27</span>
+          </div>
+        </div>
+
+        <!-- Right: 4 Action Buttons -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button type="button" id="btn-toggle-beams" class="hud-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white/15 hover:bg-white/25 border border-amber-300/60 text-white transition flex items-center gap-1.5" title="開關課程關聯光束">
+            <span id="beam-dot" class="w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#f2b84b]"></span>
+            <span>關聯光束</span>
+          </button>
+          <button type="button" id="btn-simulate" class="hud-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-500/30 hover:bg-sky-500/45 text-sky-100 border border-sky-300/40 transition" title="套用或重置大三生試算範例">
+            ⚡ 試算範例
+          </button>
+          <button type="button" id="btn-open-diff" class="hud-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/25 border border-white/25 text-white transition">
+            版本對照
+          </button>
+          <button type="button" id="btn-open-blueprint" class="hud-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-[#ef7b45] to-[#f2b84b] text-[#0f2c44] hover:brightness-105 shadow-md transition">
+            匯出畢業藍圖
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= MAIN WORKSPACE ================= -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start relative z-10">
+
+      <!-- LEFT: FREE-ROAM INTERACTIVE ISLAND VIEWPORT -->
+      <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
+        <div class="relative rounded-3xl overflow-hidden border border-white/40 shadow-2xl bg-gradient-to-b from-[#133b5c] via-[#2b7499] to-[#a8dfee]">
+
+          <!-- Top-left Island Status Overlay -->
+          <div class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
+            <div class="glass-panel rounded-2xl px-3 py-1.5 text-xs font-bold text-[#0f2c44] flex items-center gap-2 pointer-events-auto">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              <span id="island-focus-label">全景模式：點擊島上建築、學生或系主任探索</span>
+            </div>
+            <div id="island-achievement-badge" class="hidden glass-panel rounded-2xl px-3 py-1.5 text-xs font-extrabold text-amber-700 bg-amber-50/90 border-amber-300">
+              ⚓ 畢業啟航船已就緒！
+            </div>
+          </div>
+
+          <!-- Interactive Isometric Island SVG -->
+          <div class="w-full aspect-[1000/680] relative select-none">
+            <svg id="island-svg" viewBox="0 0 1000 680" class="w-full h-full block" role="img" aria-label="海大電機互動學程島地圖">
+              <defs>
+                <linearGradient id="skyOceanGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#143c5c" />
+                  <stop offset="42%" stop-color="#2c7da0" />
+                  <stop offset="100%" stop-color="#b4e7f5" />
+                </linearGradient>
+                <linearGradient id="islandTopGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#a8e09e" />
+                  <stop offset="55%" stop-color="#7bc47f" />
+                  <stop offset="100%" stop-color="#5ca96c" />
+                </linearGradient>
+                <linearGradient id="islandCliffGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#d4b483" />
+                  <stop offset="100%" stop-color="#9e7b52" />
+                </linearGradient>
+                <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#f2b84b" stop-opacity="0.95" />
+                  <stop offset="100%" stop-color="#ef7b45" stop-opacity="0.95" />
+                </linearGradient>
+                <linearGradient id="lighthouseLight" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#fff3b0" stop-opacity="0.75" />
+                  <stop offset="100%" stop-color="#fff3b0" stop-opacity="0" />
+                </linearGradient>
+                <filter id="glowFilter" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <!-- Ocean Background -->
+              <rect width="1000" height="680" fill="url(#skyOceanGrad)" />
+
+              <!-- Sun & Soft Clouds -->
+              <circle cx="880" cy="84" r="34" fill="#fde68a" opacity="0.88" />
+              <circle cx="880" cy="84" r="52" fill="#fde68a" opacity="0.22" />
+              <g fill="#ffffff" opacity="0.55">
+                <ellipse cx="145" cy="75" rx="46" ry="14" />
+                <ellipse cx="170" cy="68" rx="30" ry="12" />
+                <ellipse cx="670" cy="60" rx="52" ry="13" />
+                <ellipse cx="700" cy="54" rx="28" ry="10" />
+              </g>
+
+              <!-- Ocean Ripples -->
+              <g class="anim-wave" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.45">
+                <path d="M70 480 q20 -8 40 0 t40 0" />
+                <path d="M810 520 q20 -8 40 0 t40 0" />
+                <path d="M120 220 q16 -6 32 0 t32 0" />
+                <path d="M840 245 q18 -6 36 0 t36 0" />
+                <path d="M430 635 q25 -7 50 0 t50 0" />
+              </g>
+
+              <!-- Island Base Shadow & Foam -->
+              <ellipse cx="500" cy="415" rx="415" ry="205" fill="#0f2c44" opacity="0.2" />
+              <ellipse cx="500" cy="405" rx="400" ry="190" fill="#e0f7fa" opacity="0.45" />
+
+              <!-- Isometric Island Cliff / Earth Layer -->
+              <path d="M125 365 C135 280, 290 195, 500 195 C710 195, 865 280, 875 365 L865 420 C845 505, 700 580, 500 580 C300 580, 155 505, 135 420 Z" fill="url(#islandCliffGrad)" />
+              <!-- Island Grass Top -->
+              <path d="M125 360 C135 265, 290 185, 500 185 C710 185, 865 265, 875 360 C865 450, 710 530, 500 530 C290 530, 135 450, 125 360 Z" fill="url(#islandTopGrad)" stroke="#d9f2d0" stroke-width="3" />
+
+              <!-- Campus Roads & Central Plaza -->
+              <path d="M240 370 Q370 320 500 355 T760 350" fill="none" stroke="#f6eed8" stroke-width="18" stroke-linecap="round" opacity="0.9" />
+              <path d="M500 240 L500 470" fill="none" stroke="#f6eed8" stroke-width="14" stroke-linecap="round" opacity="0.85" />
+              <path d="M310 275 L500 355 L690 275" fill="none" stroke="#f6eed8" stroke-width="12" stroke-linecap="round" opacity="0.85" />
+              <path d="M310 445 L500 355 L690 445" fill="none" stroke="#f6eed8" stroke-width="12" stroke-linecap="round" opacity="0.85" />
+              <!-- Central Plaza Circle -->
+              <ellipse cx="500" cy="355" rx="68" ry="38" fill="#fffbeb" stroke="#e2d5b5" stroke-width="3" />
+              <ellipse cx="500" cy="355" rx="52" ry="28" fill="#fef3c7" opacity="0.6" />
+
+              <!-- Decorative Trees -->
+              <g opacity="0.88">
+                <circle cx="210" cy="315" r="14" fill="#3b8256" /><circle cx="222" cy="322" r="10" fill="#4f9d69" />
+                <circle cx="785" cy="300" r="13" fill="#3b8256" /><circle cx="772" cy="308" r="10" fill="#4f9d69" />
+                <circle cx="415" cy="225" r="11" fill="#3b8256" /><circle cx="595" cy="225" r="12" fill="#4f9d69" />
+                <circle cx="430" cy="490" r="12" fill="#3b8256" /><circle cx="585" cy="492" r="11" fill="#4f9d69" />
+              </g>
+
+              <!-- ================= DYNAMIC CONSTELLATION BEAMS LAYER ================= -->
+              <g id="constellation-layer" opacity="0.9"></g>
+
+              <!-- ================= 6 DOMAIN LANDMARK BUILDINGS ================= -->
+
+              <!-- 1. 資訊科技組 (Top-Left: Digital Server Room) -->
+              <g id="node-info" class="island-hotspot" data-type="domain" data-id="information" transform="translate(265, 255)">
+                <rect x="-52" y="-40" width="104" height="90" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="22" rx="52" ry="24" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <ellipse cx="0" cy="22" rx="46" ry="20" fill="#0f2c44" opacity="0.16" />
+                <rect x="-32" y="-32" width="64" height="50" rx="8" fill="#1e3a5f" stroke="#93c5fd" stroke-width="2" />
+                <rect x="-24" y="-22" width="48" height="8" rx="2" fill="#38bdf8" opacity="0.85" />
+                <rect x="-24" y="-9" width="48" height="8" rx="2" fill="#38bdf8" opacity="0.55" />
+                <rect x="-24" y="4" width="32" height="6" rx="2" fill="#f2b84b" />
+                <circle cx="18" cy="7" r="3" fill="#4ade80" />
+                <rect x="-46" y="22" width="92" height="22" rx="11" fill="#ffffff" stroke="#1e3a5f" stroke-width="1.5" />
+                <text x="0" y="37" text-anchor="middle" font-size="11" font-weight="800" fill="#0f2c44">資訊科技組</text>
+              </g>
+
+              <!-- 2. 電波組 (Top-Center: Coastal Radar Array) -->
+              <g id="node-em" class="island-hotspot" data-type="domain" data-id="electromagnetics" transform="translate(500, 195)">
+                <rect x="-50" y="-48" width="100" height="96" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="24" rx="52" ry="22" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <ellipse cx="0" cy="24" rx="46" ry="18" fill="#0f2c44" opacity="0.16" />
+                <circle id="ach-radar-1" class="radar-ring hidden" cx="0" cy="-24" r="18" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+                <path d="M-16 18 L-8 -8 L8 -8 L16 18 Z" fill="#334155" />
+                <path d="M-26 -14 Q0 -44 26 -14 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.5" />
+                <line x1="0" y1="-26" x2="0" y2="-40" stroke="#ef7b45" stroke-width="3" stroke-linecap="round" />
+                <circle cx="0" cy="-42" r="4.5" fill="#ef7b45" />
+                <rect x="-38" y="20" width="76" height="22" rx="11" fill="#ffffff" stroke="#0284c7" stroke-width="1.5" />
+                <text x="0" y="35" text-anchor="middle" font-size="11" font-weight="800" fill="#0f2c44">電波組</text>
+              </g>
+
+              <!-- 3. 控制組 (Top-Right: Automated Lighthouse) -->
+              <g id="node-ctrl" class="island-hotspot" data-type="domain" data-id="control" transform="translate(735, 255)">
+                <rect x="-48" y="-60" width="96" height="110" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="24" rx="50" ry="22" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <ellipse cx="0" cy="24" rx="44" ry="18" fill="#0f2c44" opacity="0.16" />
+                <polygon id="ach-lighthouse-beam" class="lighthouse-beam hidden" points="0,-38 110,-65 110,-12" fill="url(#lighthouseLight)" />
+                <path d="M-16 20 L-10 -34 L10 -34 L16 20 Z" fill="#ffffff" stroke="#0f2c44" stroke-width="2" />
+                <rect x="-13" y="-12" width="26" height="10" fill="#ef7b45" />
+                <rect x="-11" y="-44" width="22" height="11" rx="3" fill="#f2b84b" stroke="#0f2c44" stroke-width="1.5" />
+                <polygon points="-14,-44 0,-56 14,-44" fill="#0f2c44" />
+                <rect x="-38" y="22" width="76" height="22" rx="11" fill="#ffffff" stroke="#ef7b45" stroke-width="1.5" />
+                <text x="0" y="37" text-anchor="middle" font-size="11" font-weight="800" fill="#0f2c44">控制組</text>
+              </g>
+
+              <!-- 4. 電力與電子電路組 (Bottom-Left: Green Microgrid Power Plant) -->
+              <g id="node-power" class="island-hotspot" data-type="domain" data-id="power" transform="translate(245, 435)">
+                <rect x="-60" y="-36" width="120" height="86" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="24" rx="58" ry="24" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <ellipse cx="0" cy="24" rx="52" ry="20" fill="#0f2c44" opacity="0.16" />
+                <rect x="-34" y="-22" width="44" height="40" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+                <path d="M-18 -12 L-8 -12 L-14 0 L-4 0 L-16 14 L-12 3 L-20 3 Z" fill="#f59e0b" />
+                <polygon points="14,-10 38,-18 44,10 18,16" fill="#1d4ed8" stroke="#93c5fd" stroke-width="1.8" />
+                <circle id="ach-power-glow" class="hidden" cx="-12" cy="-28" r="6" fill="#facc15" filter="url(#glowFilter)" />
+                <rect x="-56" y="22" width="112" height="22" rx="11" fill="#ffffff" stroke="#d97706" stroke-width="1.5" />
+                <text x="0" y="37" text-anchor="middle" font-size="11" font-weight="800" fill="#0f2c44">電力與電子電路組</text>
+              </g>
+
+              <!-- 5. 通訊與訊號處理組 (Bottom-Right: Satellite Comm Tower) -->
+              <g id="node-comm" class="island-hotspot" data-type="domain" data-id="communication" transform="translate(755, 435)">
+                <rect x="-60" y="-54" width="120" height="104" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="24" rx="56" ry="24" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <ellipse cx="0" cy="24" rx="50" ry="20" fill="#0f2c44" opacity="0.16" />
+                <path d="M-16 20 L0 -42 L16 20" fill="none" stroke="#0f2c44" stroke-width="3" stroke-linejoin="round" />
+                <line x1="-10" y1="0" x2="10" y2="0" stroke="#0f2c44" stroke-width="2.2" />
+                <line x1="-6" y1="-16" x2="6" y2="-16" stroke="#0f2c44" stroke-width="2" />
+                <circle cx="0" cy="-44" r="6" fill="#0ea5e9" stroke="#ffffff" stroke-width="2" />
+                <path d="M-14 -48 Q-20 -44 -14 -40 M14 -48 Q20 -44 14 -40" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" />
+                <rect x="-56" y="22" width="112" height="22" rx="11" fill="#ffffff" stroke="#0284c7" stroke-width="1.5" />
+                <text x="0" y="37" text-anchor="middle" font-size="11" font-weight="800" fill="#0f2c44">通訊與訊號處理組</text>
+              </g>
+
+              <!-- 6. 固態電子組 (Bottom-Center: Cleanroom Wafer Lab) -->
+              <g id="node-solid" class="island-hotspot" data-type="domain" data-id="solid-state" transform="translate(500, 495)">
+                <rect x="-52" y="-32" width="104" height="82" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="22" rx="54" ry="22" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <ellipse cx="0" cy="22" rx="48" ry="18" fill="#0f2c44" opacity="0.16" />
+                <rect x="-34" y="-24" width="68" height="42" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+                <circle cx="0" cy="-3" r="14" fill="#c4b5fd" stroke="#6d28d9" stroke-width="1.8" />
+                <line x1="-10" y1="-3" x2="10" y2="-3" stroke="#6d28d9" stroke-width="1.2" />
+                <line x1="0" y1="-13" x2="0" y2="7" stroke="#6d28d9" stroke-width="1.2" />
+                <rect x="-44" y="22" width="88" height="22" rx="11" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5" />
+                <text x="0" y="37" text-anchor="middle" font-size="11" font-weight="800" fill="#0f2c44">固態電子組</text>
+              </g>
+
+              <!-- ================= 4 CLICKABLE STUDENTS (大一 ~ 大四, 100% STILL) ================= -->
+
+              <!-- 大一學生 -->
+              <g id="student-1" class="island-hotspot" data-type="year" data-id="1" transform="translate(345, 345)">
+                <rect x="-64" y="-68" width="128" height="106" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="18" rx="22" ry="9" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <rect x="-62" y="-66" width="124" height="24" rx="10" fill="#ffffff" stroke="#0f2c44" stroke-width="1.2" />
+                <text x="0" y="-50" text-anchor="middle" font-size="10" font-weight="700" fill="#0f2c44">先打好微積分與程式！</text>
+                <ellipse cx="0" cy="18" rx="14" ry="5" fill="#0f2c44" opacity="0.2" />
+                <rect x="-10" y="-6" width="20" height="20" rx="6" fill="#f2b84b" stroke="#0f2c44" stroke-width="1.5" />
+                <circle cx="0" cy="-16" r="11" fill="#fde2c4" stroke="#0f2c44" stroke-width="1.5" />
+                <path d="M-11 -18 Q0 -30 11 -18 Z" fill="#1e293b" />
+                <circle cx="-3.5" cy="-15" r="1.3" fill="#0f2c44" />
+                <circle cx="3.5" cy="-15" r="1.3" fill="#0f2c44" />
+                <rect x="-20" y="16" width="40" height="17" rx="8.5" fill="#0f2c44" />
+                <text x="0" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">大一</text>
+              </g>
+
+              <!-- 大二學生 -->
+              <g id="student-2" class="island-hotspot" data-type="year" data-id="2" transform="translate(415, 290)">
+                <rect x="-62" y="-68" width="124" height="106" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="18" rx="22" ry="9" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <rect x="-60" y="-66" width="120" height="24" rx="10" fill="#ffffff" stroke="#0f2c44" stroke-width="1.2" />
+                <text x="0" y="-50" text-anchor="middle" font-size="10" font-weight="700" fill="#0f2c44">電路與電子學開跑！</text>
+                <ellipse cx="0" cy="18" rx="14" ry="5" fill="#0f2c44" opacity="0.2" />
+                <rect x="-10" y="-6" width="20" height="20" rx="6" fill="#38bdf8" stroke="#0f2c44" stroke-width="1.5" />
+                <circle cx="0" cy="-16" r="11" fill="#fde2c4" stroke="#0f2c44" stroke-width="1.5" />
+                <path d="M-11 -18 Q0 -30 11 -18 Z" fill="#334155" />
+                <circle cx="-3.5" cy="-15" r="1.3" fill="#0f2c44" />
+                <circle cx="3.5" cy="-15" r="1.3" fill="#0f2c44" />
+                <rect x="-20" y="16" width="40" height="17" rx="8.5" fill="#0f2c44" />
+                <text x="0" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">大二</text>
+              </g>
+
+              <!-- 大三學生 -->
+              <g id="student-3" class="island-hotspot" data-type="year" data-id="3" transform="translate(615, 315)">
+                <rect x="-64" y="-68" width="128" height="106" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="18" rx="22" ry="9" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <rect x="-62" y="-66" width="124" height="24" rx="10" fill="#ffffff" stroke="#0f2c44" stroke-width="1.2" />
+                <text x="0" y="-50" text-anchor="middle" font-size="10" font-weight="700" fill="#0f2c44">六選三與專題研究！</text>
+                <ellipse cx="0" cy="18" rx="14" ry="5" fill="#0f2c44" opacity="0.2" />
+                <rect x="-10" y="-6" width="20" height="20" rx="6" fill="#ef7b45" stroke="#0f2c44" stroke-width="1.5" />
+                <circle cx="0" cy="-16" r="11" fill="#fde2c4" stroke="#0f2c44" stroke-width="1.5" />
+                <path d="M-11 -18 Q0 -30 11 -18 Z" fill="#1e293b" />
+                <circle cx="-3.5" cy="-15" r="1.3" fill="#0f2c44" />
+                <circle cx="3.5" cy="-15" r="1.3" fill="#0f2c44" />
+                <rect x="-20" y="16" width="40" height="17" rx="8.5" fill="#0f2c44" />
+                <text x="0" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">大三</text>
+              </g>
+
+              <!-- 大四學生 -->
+              <g id="student-4" class="island-hotspot" data-type="year" data-id="4" transform="translate(610, 415)">
+                <rect x="-66" y="-68" width="132" height="106" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="18" rx="22" ry="9" fill="none" stroke="#f2b84b" stroke-width="2.2" />
+                <rect x="-64" y="-66" width="128" height="24" rx="10" fill="#ffffff" stroke="#0f2c44" stroke-width="1.2" />
+                <text x="0" y="-50" text-anchor="middle" font-size="10" font-weight="700" fill="#0f2c44">最後衝刺 137 學分！</text>
+                <ellipse cx="0" cy="18" rx="14" ry="5" fill="#0f2c44" opacity="0.2" />
+                <rect x="-10" y="-6" width="20" height="20" rx="6" fill="#6366f1" stroke="#0f2c44" stroke-width="1.5" />
+                <circle cx="0" cy="-16" r="11" fill="#fde2c4" stroke="#0f2c44" stroke-width="1.5" />
+                <polygon points="-13,-24 0,-30 13,-24 0,-18" fill="#0f2c44" />
+                <line x1="11" y1="-24" x2="11" y2="-16" stroke="#f2b84b" stroke-width="2" />
+                <circle cx="-3.5" cy="-15" r="1.3" fill="#0f2c44" />
+                <circle cx="3.5" cy="-15" r="1.3" fill="#0f2c44" />
+                <rect x="-20" y="16" width="40" height="17" rx="8.5" fill="#0f2c44" />
+                <text x="0" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">大四</text>
+              </g>
+
+              <!-- ================= CENTRAL CHAIR (系主任, 100% STILL) ================= -->
+              <g id="node-chair" class="island-hotspot is-active" data-type="chair" data-id="chair" transform="translate(500, 355)">
+                <rect x="-76" y="-78" width="152" height="122" fill="transparent" />
+                <ellipse class="hotspot-halo" cx="0" cy="22" rx="28" ry="11" fill="none" stroke="#f2b84b" stroke-width="2.5" />
+                <rect x="-74" y="-76" width="148" height="28" rx="14" fill="#ef7b45" stroke="#ffffff" stroke-width="2" />
+                <text x="0" y="-58" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">嗨！點我開啟系主任導覽</text>
+                <ellipse cx="0" cy="22" rx="20" ry="7" fill="#0f2c44" opacity="0.24" />
+                <rect x="-14" y="-8" width="28" height="26" rx="7" fill="#1e3a5f" stroke="#ffffff" stroke-width="1.5" />
+                <polygon points="-3,-8 3,-8 5,10 0,15 -5,10" fill="#ef7b45" />
+                <rect x="11" y="-1" width="11" height="14" rx="2" fill="#f2b84b" stroke="#0f2c44" stroke-width="1.2" />
+                <circle cx="0" cy="-21" r="13" fill="#fde2c4" stroke="#0f2c44" stroke-width="1.5" />
+                <path d="M-13 -24 Q0 -37 13 -24 Z" fill="#475569" />
+                <rect x="-9" y="-23" width="7" height="5" rx="1.5" fill="none" stroke="#0f2c44" stroke-width="1.5" />
+                <rect x="2" y="-23" width="7" height="5" rx="1.5" fill="none" stroke="#0f2c44" stroke-width="1.5" />
+                <line x1="-2" y1="-20.5" x2="2" y2="-20.5" stroke="#0f2c44" stroke-width="1.5" />
+                <rect x="-32" y="20" width="64" height="20" rx="10" fill="#f2b84b" stroke="#0f2c44" stroke-width="1.5" />
+                <text x="0" y="34" text-anchor="middle" font-size="11" font-weight="800" fill="#0f2c44">系主任</text>
+              </g>
+
+              <!-- ================= HARBOR GRADUATION SHIP ================= -->
+              <g id="grad-ship" transform="translate(865, 555)">
+                <ellipse cx="0" cy="28" rx="48" ry="12" fill="#0f2c44" opacity="0.18" />
+                <path d="M-38 14 L38 14 L26 28 L-26 28 Z" fill="#1e3a5f" stroke="#ffffff" stroke-width="1.8" />
+                <line x1="0" y1="14" x2="0" y2="-32" stroke="#0f2c44" stroke-width="3" stroke-linecap="round" />
+                <polygon id="ship-sail" points="2,-28 32,6 2,6" fill="#ffffff" stroke="#0f2c44" stroke-width="1.5" />
+                <polygon points="-2,-20 -24,6 -2,6" fill="#f2b84b" stroke="#0f2c44" stroke-width="1.5" />
+                <circle id="ship-lantern" cx="0" cy="-34" r="5" fill="#94a3b8" />
+                <rect x="-54" y="32" width="108" height="20" rx="10" fill="#0f2c44" opacity="0.88" />
+                <text id="ship-label" x="0" y="46" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">畢業啟航船 (0%)</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Bottom Island Quick Dock -->
+          <div class="px-4 py-2.5 bg-[#0f2c44]/90 text-white flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] text-sky-200/80 mr-1">快速導覽：</span>
+              <button type="button" data-dock="chair" class="dock-btn px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 font-bold border border-amber-300/30 transition">🎓 系主任</button>
+              <button type="button" data-dock="year-1" class="dock-btn px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 transition">大一</button>
+              <button type="button" data-dock="year-2" class="dock-btn px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 transition">大二</button>
+              <button type="button" data-dock="year-3" class="dock-btn px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 transition">大三</button>
+              <button type="button" data-dock="year-4" class="dock-btn px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 transition">大四</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="dock-beams" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">✨ 關聯光束：開</button>
+              <button type="button" id="dock-reset" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">↺ 全景</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: DOCKED INTERACTIVE INSPECTOR PANEL -->
+      <aside class="lg:col-span-5 xl:col-span-4 glass-panel rounded-3xl overflow-hidden flex flex-col lg:h-[calc(100vh-116px)] lg:sticky lg:top-[84px]">
+        <!-- Inspector 4-Tab Bar -->
+        <nav class="grid grid-cols-4 bg-[#0f2c44]/5 border-b border-slate-200/80 p-1.5 gap-1 shrink-0" role="tablist">
+          <button type="button" data-tab="chair" class="tab-btn py-2 px-1 rounded-2xl text-xs font-bold transition text-center bg-[#0f2c44] text-white shadow-sm">
+            系主任導覽
+          </button>
+          <button type="button" data-tab="years" class="tab-btn py-2 px-1 rounded-2xl text-xs font-bold transition text-center text-slate-600 hover:bg-white/70">
+            年級課表
+          </button>
+          <button type="button" data-tab="domains" class="tab-btn py-2 px-1 rounded-2xl text-xs font-bold transition text-center text-slate-600 hover:bg-white/70">
+            六大領域
+          </button>
+          <button type="button" data-tab="credits" class="tab-btn py-2 px-1 rounded-2xl text-xs font-bold transition text-center text-slate-600 hover:bg-white/70">
+            137 檢核
+          </button>
+        </nav>
+
+        <!-- Dynamic Tab Content Container -->
+        <div id="inspector-body" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-4">
+          <!-- Rendered by JS -->
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+  <!-- ================= VERSION DIFF MODAL ================= -->
+  <div id="diff-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="diff-modal-title">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[86vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 bg-[#0f2c44] text-white flex items-center justify-between shrink-0">
+        <div>
+          <span class="text-[10px] tracking-widest uppercase text-amber-300 font-bold">DATA SOURCES & VERSION DIFF</span>
+          <h2 id="diff-modal-title" class="text-lg font-extrabold">海大電機課程資料版本對照表</h2>
+        </div>
+        <button type="button" id="close-diff-modal" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg cursor-pointer" aria-label="關閉">×</button>
+      </div>
+      <div class="p-6 overflow-y-auto custom-scroll space-y-4 text-sm text-slate-700 leading-relaxed">
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-[#0f2c44]">
+                <th class="p-3 font-extrabold border-b border-slate-200 w-28">比較項目</th>
+                <th class="p-3 font-extrabold border-b border-slate-200 bg-emerald-50 text-emerald-900">113 學年度必修科目表（正式基準）</th>
+                <th class="p-3 font-extrabold border-b border-slate-200">關聯圖 A（舊版六選四）</th>
+                <th class="p-3 font-extrabold border-b border-slate-200">關聯圖 B（六選三架構）</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr>
+                <td class="p-3 font-bold bg-slate-50">畢業總學分</td>
+                <td class="p-3 bg-emerald-50/40 font-bold text-emerald-900">137 學分（共同 28 + 專必 67 + 必選修 15 + 選修 27）</td>
+                <td class="p-3 text-slate-600">未載明學分數與總門檻</td>
+                <td class="p-3 text-slate-600">未載明學分數與總門檻</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold bg-slate-50">核心必選規則</td>
+                <td class="p-3 bg-emerald-50/40"><strong>六選三（9 學分）</strong>＋加修 <strong>2 門對應領域指定課（6 學分）</strong>，共 15 學分</td>
+                <td class="p-3 text-slate-600"><strong>六選四（必選）</strong>（含資料結構、複變函數、自動控制、電子電路、電機機械、通訊工程）</td>
+                <td class="p-3 text-slate-600"><strong>六選三（必選）</strong>（自動控制、通訊工程、半導體物理、資料結構、複變函數、電機機械）</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold bg-slate-50">專業必修差異</td>
+                <td class="p-3 bg-emerald-50/40">程式設計及實習、交換電路與邏輯設計及實驗、微處理機概論與實驗、電子學實驗(一~三)、專題研究(Ⅰ)(Ⅱ)</td>
+                <td class="p-3 text-slate-600">計算機概論/實習、程式語言、普通物理實驗、近代物理、電子電路、電工實驗</td>
+                <td class="p-3 text-slate-600">未標註修課年級與學期；列有共同課程與六大專業組別</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold bg-slate-50">共同教育與門檻</td>
+                <td class="p-3 bg-emerald-50/40">大一必修 AI 概論(2)與海洋科學概論(2)、博雅 14 學分；英文、游泳、四學期體育 0 學分門檻</td>
+                <td class="p-3 text-slate-600">未列出共同教育與畢業門檻</td>
+                <td class="p-3 text-slate-600">列出共同領域名稱，未載學分與檢定門檻</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-xs text-slate-600 bg-amber-50 border border-amber-200 rounded-xl p-3">
+          ⚠️ <strong>說明：</strong>本互動儀表板全面以「113 學年度必修科目表」為正式計算基準，並結合「關聯圖 B」的六大專業組別架構呈現。實際修課與畢業審查請依入學年度教務處與系辦最新公告為準。
+        </p>
+      </div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button type="button" id="close-diff-bottom" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#0f2c44] hover:bg-[#1e577a] text-white cursor-pointer transition">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= GRADUATION BLUEPRINT MODAL ================= -->
+  <div id="blueprint-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="blueprint-modal-title">
+    <div id="blueprint-card" class="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 bg-gradient-to-r from-[#0f2c44] to-[#1e577a] text-white flex items-center justify-between shrink-0">
+        <div>
+          <span class="text-[10px] tracking-widest uppercase text-amber-300 font-bold">NTOU EE · PERSONAL BLUEPRINT</span>
+          <h2 id="blueprint-modal-title" class="text-lg font-extrabold">我的海大電機 137 學分畢業藍圖</h2>
+        </div>
+        <button type="button" id="close-blueprint-modal" class="no-print w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg cursor-pointer" aria-label="關閉">×</button>
+      </div>
+      <div id="blueprint-content" class="p-6 overflow-y-auto custom-scroll space-y-4 text-sm">
+        <!-- Populated dynamically -->
+      </div>
+      <div class="no-print px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <button type="button" id="close-blueprint-bottom" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer transition">關閉</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-copy-blueprint" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 cursor-pointer transition">📋 複製文字內容</button>
+          <button type="button" id="btn-download-blueprint" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#0f2c44] hover:bg-[#1e577a] text-white cursor-pointer transition">⬇ 下載 .txt 藍圖</button>
+          <button type="button" id="btn-print-blueprint" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#ef7b45] hover:brightness-105 text-white cursor-pointer transition">🖨 列印</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container (Always pointer-events: none) -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[1100] pointer-events-none"></div>
+
+  <!-- ================= APPLICATION LOGIC ================= -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      'use strict';
+
+      // =========================================================
+      // 1. 113 學年度海大電機完整課程資料庫
+      // =========================================================
+      const COMMON_COURSES = [
+        { id: 'c-chi-1',  year: 1, term: 1, code: '12-國文領域', name: '國文領域(上)', credits: 2, note: '共同教育' },
+        { id: 'c-eng-1',  year: 1, term: 1, code: 'B9B01968',   name: '英文(大一英文)', credits: 2, note: '共同教育' },
+        { id: 'c-ai-1',   year: 1, term: 1, code: 'B9M01024',   name: '人工智慧概論', credits: 2, note: '大一必修博雅' },
+        { id: 'c-chi-2',  year: 1, term: 2, code: '12-國文領域', name: '國文領域(下)', credits: 2, note: '共同教育' },
+        { id: 'c-eng-2',  year: 1, term: 2, code: 'B9B01969',   name: '英文(大一英文)', credits: 2, note: '共同教育' },
+        { id: 'c-ocn-2',  year: 1, term: 2, code: 'B9M01Z64',   name: '海洋科學概論', credits: 2, note: '大一必修博雅' },
+        { id: 'c-aeng-3', year: 2, term: 1, code: '38-進階英文', name: '進階英文', credits: 2, note: '大二(含)以上始可修習' },
+        { id: 'c-gen-3',  year: 2, term: 1, code: '11-博雅課程', name: '博雅課程 (大二上)', credits: 4, note: '四大子領域' },
+        { id: 'c-gen-4',  year: 2, term: 2, code: '11-博雅課程', name: '博雅課程 (大二下)', credits: 4, note: '四大子領域' },
+        { id: 'c-gen-5',  year: 3, term: 1, code: '11-博雅課程', name: '博雅課程 (大三上)', credits: 4, note: '四大子領域' },
+        { id: 'c-gen-6',  year: 3, term: 2, code: '11-博雅課程', name: '博雅課程 (大三下)', credits: 2, note: '跨域永續至少2學分' }
+      ];
+
+      const REQUIRED_COURSES = [
+        // 大一上 (14)
+        { id: 'r-phy1',  year: 1, term: 1, code: 'B53114EE', name: '普通物理(上)', credits: 2 },
+        { id: 'r-cal1',  year: 1, term: 1, code: 'B5311M9H', name: '微積分(上)', credits: 4 },
+        { id: 'r-prg',   year: 1, term: 1, code: 'B5301M33', name: '程式設計', credits: 3 },
+        { id: 'r-prgl',  year: 1, term: 1, code: 'B5301M30', name: '程式設計實習', credits: 1 },
+        { id: 'r-sw',    year: 1, term: 1, code: 'B5301498', name: '交換電路與邏輯設計', credits: 3 },
+        { id: 'r-swl',   year: 1, term: 1, code: 'B53014EB', name: '交換電路與邏輯設計實驗', credits: 1 },
+        // 大一下 (16)
+        { id: 'r-phy2',  year: 1, term: 2, code: 'B53214EE', name: '普通物理(下)', credits: 2 },
+        { id: 'r-cal2',  year: 1, term: 2, code: 'B5321M9H', name: '微積分(下)', credits: 4 },
+        { id: 'r-mp',    year: 1, term: 2, code: 'B530111E', name: '微處理機概論', credits: 3 },
+        { id: 'r-mpl',   year: 1, term: 2, code: 'B5301N06', name: '微處理機實驗', credits: 1 },
+        { id: 'r-cir1',  year: 1, term: 2, code: 'B5311P48', name: '電路學(上)', credits: 3, note: '一下、二上須依序修習' },
+        { id: 'r-em1',   year: 1, term: 2, code: 'B530108U', name: '工程數學(Ⅰ)', credits: 3 },
+        // 大二上 (16)
+        { id: 'r-cir2',  year: 2, term: 1, code: 'B5322P48', name: '電路學(下)', credits: 3, note: '須先修電路學(上)' },
+        { id: 'r-em2',   year: 2, term: 1, code: 'B530208V', name: '工程數學(Ⅱ)', credits: 3 },
+        { id: 'r-la',    year: 2, term: 1, code: 'B5302S60', name: '線性代數', credits: 3 },
+        { id: 'r-emag',  year: 2, term: 1, code: 'B5302P50', name: '電磁學', credits: 3 },
+        { id: 'r-el1',   year: 2, term: 1, code: 'B5312P17', name: '電子學(一)', credits: 3, note: '二上～三上依序修習' },
+        { id: 'r-ell1',  year: 2, term: 1, code: 'B5312P18', name: '電子學實驗(一)', credits: 1 },
+        // 大二下 (13)
+        { id: 'r-el2',   year: 2, term: 2, code: 'B5322P17', name: '電子學(二)', credits: 3, note: '須依序修習' },
+        { id: 'r-ell2',  year: 2, term: 2, code: 'B5322P18', name: '電子學實驗(二)', credits: 1 },
+        { id: 'r-emw',   year: 2, term: 2, code: 'B5302P49', name: '電磁波', credits: 3 },
+        { id: 'r-prob',  year: 2, term: 2, code: 'B5302T86', name: '機率學', credits: 3 },
+        { id: 'r-sig',   year: 2, term: 2, code: 'B5302D81', name: '訊號與系統', credits: 3 },
+        // 大三上 (4)
+        { id: 'r-el3',   year: 3, term: 1, code: 'B5333P17', name: '電子學(三)', credits: 3, note: '須依序修習' },
+        { id: 'r-ell3',  year: 3, term: 1, code: 'B5333P18', name: '電子學實驗(三)', credits: 1 },
+        // 大三下 (2)
+        { id: 'r-proj1', year: 3, term: 2, code: 'B53034GL', name: '專題研究(Ⅰ)', credits: 2, note: '實作整合起點' },
+        // 大四上 (2)
+        { id: 'r-proj2', year: 4, term: 1, code: 'B53044GM', name: '專題研究(Ⅱ)', credits: 2, note: '畢業成果發表' }
+      ];
+
+      const DOMAINS = [
+        {
+          id: 'information',
+          name: '資訊科技組',
+          landmark: '數位機房',
+          core: '資料結構',
+          color: '#2563eb',
+          coords: [265, 255],
+          desc: '從程式設計、數位邏輯出發，深入演算法、軟體系統、AI 與嵌入式微處理機應用。',
+          foundations: ['程式設計', '交換電路與邏輯設計', '微處理機概論', '線性代數'],
+          chairTip: '資訊科技組最適合喜歡寫程式、拆解演算法與開發軟硬體整合系統的同學！建議大二下優先把「資料結構」選起來。'
+        },
+        {
+          id: 'electromagnetics',
+          name: '電波組',
+          landmark: '海岸雷達天線陣列',
+          core: '複變函數',
+          color: '#0284c7',
+          coords: [500, 195],
+          desc: '探索高頻電磁場、天線設計、微波電路與雷達感測，是無線時代不可或缺的底層技術。',
+          foundations: ['普通物理', '工程數學(Ⅰ/Ⅱ)', '電磁學', '電磁波'],
+          chairTip: '電波組與海大的海洋雷達、高頻天線研究非常契合！「複變函數」能大幅提升你分析電磁波與高頻電路的功力。'
+        },
+        {
+          id: 'control',
+          name: '控制組',
+          landmark: '自動化燈塔',
+          core: '自動控制',
+          color: '#ef7b45',
+          coords: [735, 255],
+          desc: '結合數學建模與回授設計，讓機器人、無人船、智慧載具與工業系統穩定精準運作。',
+          foundations: ['工程數學(Ⅰ/Ⅱ)', '線性代數', '訊號與系統', '微處理機概論'],
+          chairTip: '想讓無人機、智慧機器人或自動導航系統聽你的話？「自動控制」就是核心關鍵，線性代數與訊號與系統是最佳跳板！'
+        },
+        {
+          id: 'power',
+          name: '電力與電子電路組',
+          landmark: '綠能微電網電廠',
+          core: '電機機械',
+          color: '#d97706',
+          coords: [245, 435],
+          desc: '聚焦電能轉換、馬達驅動、電力系統、再生能源微電網與類比／電力電子電路設計。',
+          foundations: ['電路學(上/下)', '電子學(一~三)', '電磁學'],
+          chairTip: '綠能、電動車與智慧電網正夯！打穩電路學與電子學，再選修「電機機械」，未來電力與電源設計出路超廣。'
+        },
+        {
+          id: 'communication',
+          name: '通訊與訊號處理組',
+          landmark: '衛星通訊塔',
+          core: '通訊工程',
+          color: '#0ea5e9',
+          coords: [755, 435],
+          desc: '研究 5G/6G 無線通訊、語音影像訊號處理、編碼理論與水下聲納通訊技術。',
+          foundations: ['機率學', '訊號與系統', '工程數學(Ⅰ/Ⅱ)', '線性代數'],
+          chairTip: '通訊與訊號處理組把機率與訊號變成高速傳輸的魔法！選修「通訊工程」後，還能延伸到 AI 語音影像與衛星通訊。'
+        },
+        {
+          id: 'solid-state',
+          name: '固態電子組',
+          landmark: '潔淨室晶圓館',
+          core: '半導體物理',
+          color: '#7c3aed',
+          coords: [500, 495],
+          desc: '深入微觀物理與半導體元件原理，銜接積體電路製程、光電元件與台灣核心半導體產業。',
+          foundations: ['普通物理(上/下)', '電子學(一~三)', '電磁學'],
+          chairTip: '想進軍台灣最強的半導體與 IC 元件領域？「半導體物理」能帶你看懂電晶體背後的微觀世界！'
+        }
+      ];
+
+      const CHAIR_FAQS = [
+        {
+          q: '核心課程是「六選三」還是「六選四」？',
+          a: '依 113 學年度必修科目表，系訂必選修為「六門核心至少必選 3 門（9 學分）」，並須「加修 2 門對應領域的指定課程（6 學分）」，合計 15 學分！'
+        },
+        {
+          q: '電路學與電子學可以跳著修嗎？',
+          a: '不行喔！113 課表明確規定：電路學（一下、二上）須依序修習；電子學（二上、二下、三上）亦須依序修習。'
+        },
+        {
+          q: '外系選修與日文怎麼採計？',
+          a: '選修最低 27 學分中，外系選修最多認列 12 學分（其中電資學院以外系所最多 6 學分）；「日文」最多採計 4 學分為系訂專業選修。共同教育、軍訓、體育皆不計入！'
+        },
+        {
+          q: '英文、游泳與體育畢業門檻怎麼過？',
+          a: '大一至大二共須修畢 4 學期 0 學分體育；另須通過「英文畢業門檻 (B9D03TVS)」與「游泳畢業門檻 (B92A12P5)」，建議提早檢定。'
+        }
+      ];
+
+      const QUIZ_QUESTIONS = [
+        {
+          q: '1. 週末拿到一塊開發板或故障小家電，你最想先做什麼？',
+          options: [
+            { text: '寫程式控制它、接感測器做自動化小工具', weights: { information: 3, control: 3 } },
+            { text: '拿電表量電壓電流、拆開看電源與馬達結構', weights: { power: 3, 'solid-state': 2 } },
+            { text: '研究它的無線天線、藍牙訊號怎麼傳送資料', weights: { communication: 3, electromagnetics: 3 } }
+          ]
+        },
+        {
+          q: '2. 下列哪一類課堂主題最能讓你眼睛一亮？',
+          options: [
+            { text: '演算法、AI 應用與數位邏輯系統', weights: { information: 3, communication: 1 } },
+            { text: '物理微觀世界、半導體材料與晶片元件', weights: { 'solid-state': 3, electromagnetics: 2 } },
+            { text: '數學建模、動態回授控制與綠能微電網', weights: { control: 3, power: 3 } }
+          ]
+        },
+        {
+          q: '3. 想像大三下做「專題研究」時，你最想做出什麼成果？',
+          options: [
+            { text: '無人船自動導航系統或智慧機械手臂', weights: { control: 3, information: 2 } },
+            { text: '高效率電動車充電模組或太陽能微電網', weights: { power: 3, 'solid-state': 2 } },
+            { text: '5G/衛星高速通訊系統或海洋雷達偵測天線', weights: { communication: 3, electromagnetics: 3 } }
+          ]
+        }
+      ];
+
+      // =========================================================
+      // 2. APPLICATION STATE
+      // =========================================================
+      const state = {
+        activeTab: 'chair', // 'chair' | 'years' | 'domains' | 'credits'
+        selectedYear: 1,
+        selectedTerm: 'all', // 'all' | 1 | 2
+        selectedDomainId: null,
+        showBeams: true,
+        isSimulated: false,
+        checkedCommon: new Set(),
+        checkedReq: new Set(),
+        thresholds: { eng: false, swim: false, pe: 0, genSustain: false },
+        selectedCores: new Set(),
+        designatedCounts: {
+          information: 0, electromagnetics: 0, control: 0,
+          power: 0, communication: 0, 'solid-state': 0
+        },
+        electives: {
+          dept: 0,
+          eecsOut: 0,
+          otherOut: 0,
+          japanese: 0
+        },
+        quizAnswers: [null, null, null],
+        recommendedDomains: [],
+        activeFaqIndex: 0,
+        chairContext: {
+          title: '歡迎來到海大電機學程島！',
+          text: '我是系主任。這座島嶼完整收錄 113 學年度 137 畢業學分藍圖。你可以直接點擊島上的「大一～大四同學」勾選課表，點選「六大領域建築」探索核心，或在下方做 3 題羅盤測驗！'
+        }
+      };
+
+      // =========================================================
+      // 3. CREDIT CALCULATION ENGINE
+      // =========================================================
+      function calcCredits() {
+        const common = COMMON_COURSES.reduce((sum, c) => sum + (state.checkedCommon.has(c.id) ? c.credits : 0), 0);
+        const req = REQUIRED_COURSES.reduce((sum, c) => sum + (state.checkedReq.has(c.id) ? c.credits : 0), 0);
+
+        const coreCount = state.selectedCores.size;
+        const coreCredits = coreCount * 3;
+        const totalDesigCourses = Object.values(state.designatedCounts).reduce((a, b) => a + b, 0);
+        const desigCredits = totalDesigCourses * 3;
+        const coreRequiredTotal = coreCredits + desigCredits;
+        const coreCounted = Math.min(15, coreRequiredTotal);
+        const coreOverflow = Math.max(0, coreRequiredTotal - 15);
+
+        const e = state.electives;
+        const validOtherOut = Math.min(6, e.otherOut);
+        const rawOutTotal = e.eecsOut + validOtherOut;
+        const validOutTotal = Math.min(12, rawOutTotal);
+        const validJp = Math.min(4, e.japanese);
+        const validElectiveTotal = e.dept + validOutTotal + validJp + coreOverflow;
+
+        const alerts = [];
+        if (e.otherOut > 6) alerts.push(`電資學院外系所選修已達 ${e.otherOut} 學分（上限 6 學分，超額不採計）`);
+        if (e.eecsOut + e.otherOut > 12) alerts.push(`外系選修總計 ${e.eecsOut + e.otherOut} 學分（上限 12 學分，超額不採計）`);
+        if (e.japanese > 4) alerts.push(`日文選修 ${e.japanese} 學分（最多採計 4 學分為系訂專業選修）`);
+
+        const total = common + req + coreCounted + validElectiveTotal;
+        const pct = Math.min(100, Math.round((total / 137) * 100));
+
+        const allThresholdsMet = state.thresholds.eng && state.thresholds.swim && state.thresholds.pe >= 4 && state.thresholds.genSustain;
+        const gradReady = common >= 28 && req >= 67 && coreCount >= 3 && totalDesigCourses >= 2 && validElectiveTotal >= 27 && total >= 137 && allThresholdsMet;
+
+        return {
+          common, req, coreCount, totalDesigCourses, coreRequiredTotal, coreCounted, coreOverflow,
+          validElectiveTotal, validOutTotal, validOtherOut, validJp, alerts,
+          total, pct, allThresholdsMet, gradReady
+        };
+      }
+
+      // =========================================================
+      // 4. TOAST NOTIFICATION
+      // =========================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        container.innerHTML = `<div class="px-4 py-2.5 rounded-full bg-[#0f2c44] text-white text-xs font-bold shadow-xl border border-amber-300/60">${msg}</div>`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
+      }
+
+      // =========================================================
+      // 5. UPDATE TOP HUD & ISLAND VISUAL ACHIEVEMENTS
+      // =========================================================
+      function updateHUDAndIsland() {
+        const c = calcCredits();
+
+        const hudTotal = document.getElementById('hud-total-text');
+        const hudPct = document.getElementById('hud-percent-badge');
+        const hudBar = document.getElementById('hud-progress-bar');
+        if (hudTotal) hudTotal.textContent = `${c.total} / 137 學分`;
+        if (hudPct) hudPct.textContent = `${c.pct}%`;
+        if (hudBar) hudBar.style.width = `${c.pct}%`;
+
+        const setPill = (id, text, ok) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = text;
+          el.className = `px-2 py-0.5 rounded-full ${ok ? 'bg-emerald-500/30 text-emerald-200 font-bold' : 'bg-white/10'}`;
+        };
+        setPill('pill-common', `共同 ${c.common}/28`, c.common >= 28);
+        setPill('pill-req', `必修 ${c.req}/67`, c.req >= 67);
+        setPill('pill-core', `必選修 ${c.coreCounted}/15`, c.coreCount >= 3 && c.totalDesigCourses >= 2);
+        setPill('pill-elec', `選修 ${c.validElectiveTotal}/27`, c.validElectiveTotal >= 27);
+
+        const setLight = (elId, ok, label) => {
+          const el = document.getElementById(elId);
+          if (!el) return;
+          el.className = ok
+            ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 font-bold'
+            : 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-300 border border-slate-500/40';
+          el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${ok ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-slate-400'}"></span>${label}`;
+        };
+        setLight('light-eng', state.thresholds.eng, '英文');
+        setLight('light-swim', state.thresholds.swim, '游泳');
+        setLight('light-pe', state.thresholds.pe >= 4, `體育 ${state.thresholds.pe}/4`);
+
+        // Island Visual Achievements
+        const lhBeam = document.getElementById('ach-lighthouse-beam');
+        const radar1 = document.getElementById('ach-radar-1');
+        const pwrGlow = document.getElementById('ach-power-glow');
+        if (lhBeam) lhBeam.classList.toggle('hidden', c.req < 30);
+        if (radar1) radar1.classList.toggle('hidden', c.coreCount < 1);
+        if (pwrGlow) pwrGlow.classList.toggle('hidden', c.common < 14);
+
+        const shipSail = document.getElementById('ship-sail');
+        const shipLantern = document.getElementById('ship-lantern');
+        const shipLabel = document.getElementById('ship-label');
+        const achBadge = document.getElementById('island-achievement-badge');
+
+        if (shipSail && shipLantern && shipLabel && achBadge) {
+          if (c.gradReady) {
+            shipSail.setAttribute('fill', '#fef08a');
+            shipLantern.setAttribute('fill', '#facc15');
+            shipLantern.setAttribute('filter', 'url(#glowFilter)');
+            shipLabel.textContent = '⚓ 啟航就緒！';
+            achBadge.classList.remove('hidden');
+          } else {
+            shipSail.setAttribute('fill', '#ffffff');
+            shipLantern.setAttribute('fill', '#94a3b8');
+            shipLantern.removeAttribute('filter');
+            shipLabel.textContent = `畢業啟航船 (${c.pct}%)`;
+            achBadge.classList.add('hidden');
+          }
+        }
+
+        // Update Simulate Button Appearance
+        const simBtn = document.getElementById('btn-simulate');
+        if (simBtn) {
+          if (state.isSimulated) {
+            simBtn.textContent = '↺ 重置進度';
+            simBtn.className = 'hud-btn px-3 py-1.5 rounded-full text-xs font-bold bg-amber-400/25 hover:bg-amber-400/40 text-amber-200 border border-amber-300/50 transition';
+          } else {
+            simBtn.textContent = '⚡ 試算範例';
+            simBtn.className = 'hud-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-500/30 hover:bg-sky-500/45 text-sky-100 border border-sky-300/40 transition';
+          }
+        }
+
+        // Hotspot Active & Recommended States
+        document.querySelectorAll('.island-hotspot').forEach(el => {
+          el.classList.remove('is-active', 'is-recommended');
+          const type = el.dataset.type;
+          const id = el.dataset.id;
+          if (type === 'chair' && state.activeTab === 'chair' && !state.selectedDomainId) {
+            el.classList.add('is-active');
+          }
+          if (type === 'year' && state.activeTab === 'years' && Number(id) === state.selectedYear) {
+            el.classList.add('is-active');
+          }
+          if (type === 'domain') {
+            if (state.selectedDomainId === id) el.classList.add('is-active');
+            if (state.recommendedDomains.includes(id)) el.classList.add('is-recommended');
+          }
+        });
+
+        renderConstellationBeams();
+      }
+
+      // =========================================================
+      // 6. SVG CONSTELLATION BEAMS OVERLAY
+      // =========================================================
+      function renderConstellationBeams() {
+        const layer = document.getElementById('constellation-layer');
+        const dockBeamBtn = document.getElementById('dock-beams');
+        const topBeamBtn = document.getElementById('btn-toggle-beams');
+        const beamDot = document.getElementById('beam-dot');
+
+        if (dockBeamBtn) dockBeamBtn.textContent = `✨ 關聯光束：${state.showBeams ? '開' : '關'}`;
+        if (beamDot) {
+          beamDot.className = state.showBeams
+            ? 'w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#f2b84b]'
+            : 'w-2.5 h-2.5 rounded-full bg-slate-400';
+        }
+        if (topBeamBtn) {
+          topBeamBtn.className = state.showBeams
+            ? 'hud-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white/15 hover:bg-white/25 border border-amber-300/60 text-white transition flex items-center gap-1.5'
+            : 'hud-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 hover:bg-white/15 border border-white/20 text-slate-300 transition flex items-center gap-1.5';
+        }
+
+        if (!layer) return;
+        if (!state.showBeams) {
+          layer.innerHTML = '';
+          return;
+        }
+
+        const lines = [];
+        const yearPath = 'M 345 345 Q 375 305 415 290 Q 515 280 615 315 Q 630 365 610 415';
+        lines.push(`<path d="${yearPath}" fill="none" stroke="#38bdf8" stroke-width="2.5" class="constellation-line" opacity="0.65" />`);
+
+        const targetIds = new Set([...state.selectedCores]);
+        if (state.selectedDomainId) targetIds.add(state.selectedDomainId);
+
+        if (targetIds.size === 0) {
+          DOMAINS.forEach(d => {
+            lines.push(`<line x1="500" y1="355" x2="${d.coords[0]}" y2="${d.coords[1]}" stroke="#f2b84b" stroke-width="1.5" class="constellation-line" opacity="0.38" />`);
+          });
+        } else {
+          DOMAINS.filter(d => targetIds.has(d.id)).forEach(d => {
+            lines.push(`<line x1="500" y1="355" x2="${d.coords[0]}" y2="${d.coords[1]}" stroke="url(#beamGrad)" stroke-width="3.5" class="constellation-line" filter="url(#glowFilter)" />`);
+            lines.push(`<line x1="${d.coords[0]}" y1="${d.coords[1]}" x2="615" y2="315" stroke="#ef7b45" stroke-width="2" class="constellation-line" opacity="0.7" />`);
+          });
+        }
+
+        layer.innerHTML = lines.join('');
+      }
+
+      // =========================================================
+      // 7. RENDER INSPECTOR TABS
+      // =========================================================
+      function setActiveTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isCurrent = btn.dataset.tab === tab;
+          btn.className = isCurrent
+            ? 'tab-btn py-2 px-1 rounded-2xl text-xs font-bold transition text-center bg-[#0f2c44] text-white shadow-sm'
+            : 'tab-btn py-2 px-1 rounded-2xl text-xs font-bold transition text-center text-slate-600 hover:bg-white/70';
+        });
+        renderInspector();
+        updateHUDAndIsland();
+      }
+
+      function renderInspector() {
+        const container = document.getElementById('inspector-body');
+        if (!container) return;
+        if (state.activeTab === 'chair') renderChairTab(container);
+        else if (state.activeTab === 'years') renderYearsTab(container);
+        else if (state.activeTab === 'domains') renderDomainsTab(container);
+        else if (state.activeTab === 'credits') renderCreditsTab(container);
+      }
+
+      // ---------- TAB 1: CHAIR GUIDE, COMPASS QUIZ & FAQ ----------
+      function renderChairTab(container) {
+        const quizComplete = state.quizAnswers.every(a => a !== null);
+        let quizScores = null;
+        if (quizComplete) {
+          const scoreMap = {};
+          DOMAINS.forEach(d => scoreMap[d.id] = 1);
+          state.quizAnswers.forEach((optIdx, qIdx) => {
+            const weights = QUIZ_QUESTIONS[qIdx].options[optIdx].weights;
+            Object.entries(weights).forEach(([k, v]) => { scoreMap[k] = (scoreMap[k] || 0) + v; });
+          });
+          quizScores = DOMAINS.map(d => ({ ...d, score: scoreMap[d.id] })).sort((a, b) => b.score - a.score);
+        }
+
+        container.innerHTML = `
+          <div class="p-4 rounded-2xl bg-gradient-to-br from-[#0f2c44] to-[#1e577a] text-white shadow-md">
+            <div class="flex items-start gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-[#f2b84b] text-[#0f2c44] flex items-center justify-center text-xl shrink-0 shadow">🎓</div>
+              <div>
+                <div class="text-[10px] font-bold tracking-wider text-amber-300 uppercase">系主任導覽室 · CHAIR'S DESK</div>
+                <h3 class="text-sm font-extrabold mt-0.5">${state.chairContext.title}</h3>
+                <p class="text-xs text-sky-100/90 mt-1.5 leading-relaxed">${state.chairContext.text}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-[#0f2c44]">🧭 3 題電機領域羅盤測驗</h3>
+              <button type="button" id="btn-reset-quiz" class="text-[11px] font-semibold text-slate-500 hover:text-[#ef7b45] cursor-pointer">重測</button>
+            </div>
+            <p class="text-xs text-slate-500">回答 3 個工程情境，系主任幫你算出 6 大領域契合度與最佳「六選三」組合！</p>
+
+            <div class="space-y-3">
+              ${QUIZ_QUESTIONS.map((item, qIdx) => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                  <div class="text-xs font-bold text-slate-800">${item.q}</div>
+                  <div class="space-y-1.5">
+                    ${item.options.map((opt, oIdx) => {
+                      const active = state.quizAnswers[qIdx] === oIdx;
+                      return `
+                        <button type="button" data-quiz-q="${qIdx}" data-quiz-o="${oIdx}" class="w-full text-left px-3 py-2 rounded-xl text-xs transition border cursor-pointer ${active ? 'bg-[#0f2c44] text-white border-[#0f2c44] font-bold' : 'bg-white text-slate-700 border-slate-200 hover:border-sky-400'}">
+                          ${opt.text}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            ${quizScores ? `
+              <div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 space-y-2.5">
+                <div class="text-xs font-extrabold text-amber-900">✨ 系主任分析結果（六大領域契合度）</div>
+                <div class="space-y-1.5">
+                  ${quizScores.map((d, i) => {
+                    const pct = Math.min(100, Math.round((d.score / 10) * 100));
+                    return `
+                      <div class="text-[11px]">
+                        <div class="flex justify-between font-bold text-slate-700 mb-0.5">
+                          <span>${i < 3 ? '⭐ ' : ''}${d.name}（${d.core}）</span>
+                          <span>${pct}%</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-amber-200/60 rounded-full overflow-hidden">
+                          <div class="h-full rounded-full" style="width:${pct}%; background:${d.color}"></div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+                <button type="button" id="btn-apply-quiz" class="w-full py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-[#ef7b45] to-[#f2b84b] text-[#0f2c44] shadow hover:brightness-105 cursor-pointer transition">
+                  🚀 一鍵套用推薦「六選三」並高亮島嶼
+                </button>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="p-4 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold text-[#0f2c44]">💬 修課規定快問快答</h3>
+            <div class="flex flex-wrap gap-1.5">
+              ${CHAIR_FAQS.map((f, idx) => `
+                <button type="button" data-faq="${idx}" class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold transition border cursor-pointer ${state.activeFaqIndex === idx ? 'bg-[#ef7b45] text-white border-[#ef7b45]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-sky-50'}">
+                  ${f.q}
+                </button>
+              `).join('')}
+            </div>
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-slate-700 leading-relaxed">
+              <strong class="text-[#0f2c44] block mb-1">系主任回覆：</strong>
+              ${CHAIR_FAQS[state.activeFaqIndex].a}
+            </div>
+          </div>
+        `;
+
+        container.querySelectorAll('[data-quiz-q]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.quizAnswers[Number(btn.dataset.quizQ)] = Number(btn.dataset.quizO);
+            renderChairTab(container);
+          });
+        });
+
+        const resetQuizBtn = container.querySelector('#btn-reset-quiz');
+        if (resetQuizBtn) {
+          resetQuizBtn.addEventListener('click', () => {
+            state.quizAnswers = [null, null, null];
+            state.recommendedDomains = [];
+            renderChairTab(container);
+            updateHUDAndIsland();
+          });
+        }
+
+        const applyQuizBtn = container.querySelector('#btn-apply-quiz');
+        if (applyQuizBtn && quizScores) {
+          applyQuizBtn.addEventListener('click', () => {
+            const top3 = quizScores.slice(0, 3).map(d => d.id);
+            state.selectedCores = new Set(top3);
+            state.recommendedDomains = top3;
+            state.selectedDomainId = top3[0];
+            state.showBeams = true;
+            showToast(`已套用推薦六選三：${quizScores.slice(0, 3).map(d => d.core).join('、')}`);
+            updateHUDAndIsland();
+            setActiveTab('domains');
+          });
+        }
+
+        container.querySelectorAll('[data-faq]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeFaqIndex = Number(btn.dataset.faq);
+            renderChairTab(container);
+          });
+        });
+      }
+
+      // ---------- TAB 2: YEARS (大一～大四課表 + 上下學期篩選 + 共同教育) ----------
+      function renderYearsTab(container) {
+        const y = state.selectedYear;
+        const t = state.selectedTerm;
+
+        const filterTerm = arr => t === 'all' ? arr : arr.filter(c => c.term === t);
+        const term1Req = filterTerm(REQUIRED_COURSES.filter(c => c.year === y && c.term === 1));
+        const term2Req = filterTerm(REQUIRED_COURSES.filter(c => c.year === y && c.term === 2));
+        const yearCommon = filterTerm(COMMON_COURSES.filter(c => c.year === y));
+
+        const renderCourseRow = (course, isCommon) => {
+          const checked = isCommon ? state.checkedCommon.has(course.id) : state.checkedReq.has(course.id);
+          return `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${checked ? 'bg-emerald-50/90 border-emerald-300' : 'bg-white border-slate-200 hover:border-sky-300'}">
+              <input type="checkbox" class="mt-0.5 w-4 h-4 accent-emerald-600 rounded" data-course-id="${course.id}" data-is-common="${isCommon}" ${checked ? 'checked' : ''} />
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-800 truncate">${course.name}</span>
+                  <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 shrink-0">${course.credits} 學分</span>
+                </div>
+                <div class="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500">
+                  <span class="font-mono">${course.code}</span>
+                  ${course.note ? `<span class="text-amber-700 font-semibold">· ${course.note}</span>` : ''}
+                </div>
+              </div>
+            </label>
+          `;
+        };
+
+        container.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="grid grid-cols-4 gap-1.5 flex-1">
+              ${[1, 2, 3, 4].map(yr => `
+                <button type="button" data-select-year="${yr}" class="py-2 rounded-xl text-xs font-extrabold transition border cursor-pointer ${y === yr ? 'bg-[#0f2c44] text-white border-[#0f2c44]' : 'bg-white text-slate-600 border-slate-200 hover:bg-sky-50'}">
+                  大${['一', '二', '三', '四'][yr - 1]}
+                </button>
+              `).join('')}
+            </div>
+            <button type="button" id="btn-check-all-year" class="px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 cursor-pointer transition">
+              全選大${['一', '二', '三', '四'][y - 1]}
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
+            ${[['all', '全學年'], [1, '上學期'], [2, '下學期']].map(([val, label]) => `
+              <button type="button" data-select-term="${val}" class="flex-1 py-1.5 rounded-lg font-bold transition cursor-pointer ${t === val ? 'bg-white text-[#0f2c44] shadow-sm' : 'text-slate-500 hover:text-slate-800'}">${label}</button>
+            `).join('')}
+          </div>
+
+          ${(t === 'all' || t === 1) ? `
+            <div class="space-y-2">
+              <h3 class="text-xs font-extrabold text-[#0f2c44] flex items-center justify-between">
+                <span>📘 大${['一', '二', '三', '四'][y - 1]}上學期｜系訂專業必修</span>
+                <span class="text-[10px] text-slate-500">${term1Req.reduce((s, c) => s + c.credits, 0)} 學分</span>
+              </h3>
+              <div class="space-y-1.5">
+                ${term1Req.length ? term1Req.map(c => renderCourseRow(c, false)).join('') : '<div class="text-xs text-slate-400 p-2 bg-slate-50 rounded-xl">本學期無系訂專業必修</div>'}
+              </div>
+            </div>
+          ` : ''}
+
+          ${(t === 'all' || t === 2) ? `
+            <div class="space-y-2">
+              <h3 class="text-xs font-extrabold text-[#0f2c44] flex items-center justify-between">
+                <span>📗 大${['一', '二', '三', '四'][y - 1]}下學期｜系訂專業必修</span>
+                <span class="text-[10px] text-slate-500">${term2Req.reduce((s, c) => s + c.credits, 0)} 學分</span>
+              </h3>
+              <div class="space-y-1.5">
+                ${term2Req.length ? term2Req.map(c => renderCourseRow(c, false)).join('') : '<div class="text-xs text-slate-400 p-2 bg-slate-50 rounded-xl">大四下以選修補足 137 學分與畢業門檻檢核為主</div>'}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="space-y-2 pt-2 border-t border-slate-200">
+            <h3 class="text-xs font-extrabold text-sky-900 flex items-center justify-between">
+              <span>🌊 大${['一', '二', '三', '四'][y - 1]}｜共同教育課程（全四年共 28 學分）</span>
+              <span class="text-[10px] text-slate-500">${yearCommon.reduce((s, c) => s + c.credits, 0)} 學分</span>
+            </h3>
+            <div class="space-y-1.5">
+              ${yearCommon.length ? yearCommon.map(c => renderCourseRow(c, true)).join('') : '<div class="text-xs text-slate-400 p-2 bg-slate-50 rounded-xl">本篩選區間無表訂共同教育學分</div>'}
+            </div>
+          </div>
+        `;
+
+        container.querySelectorAll('[data-select-year]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedYear = Number(btn.dataset.selectYear);
+            document.getElementById('island-focus-label').textContent = `目前聚焦：大${['一', '二', '三', '四'][state.selectedYear - 1]}修課背包`;
+            renderYearsTab(container);
+            updateHUDAndIsland();
+          });
+        });
+
+        container.querySelectorAll('[data-select-term]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const v = btn.dataset.selectTerm;
+            state.selectedTerm = v === 'all' ? 'all' : Number(v);
+            renderYearsTab(container);
+          });
+        });
+
+        container.querySelector('#btn-check-all-year').addEventListener('click', () => {
+          REQUIRED_COURSES.filter(c => c.year === y).forEach(c => state.checkedReq.add(c.id));
+          COMMON_COURSES.filter(c => c.year === y).forEach(c => state.checkedCommon.add(c.id));
+          if (y === 1 && state.thresholds.pe < 2) state.thresholds.pe = 2;
+          if (y === 2 && state.thresholds.pe < 4) state.thresholds.pe = 4;
+          if (y === 3) { state.thresholds.eng = true; state.thresholds.swim = true; state.thresholds.genSustain = true; }
+          showToast(`已一鍵勾選大${['一', '二', '三', '四'][y - 1]}全部課程！`);
+          renderYearsTab(container);
+          updateHUDAndIsland();
+        });
+
+        container.querySelectorAll('input[data-course-id]').forEach(chk => {
+          chk.addEventListener('change', () => {
+            const set = chk.dataset.isCommon === 'true' ? state.checkedCommon : state.checkedReq;
+            if (chk.checked) set.add(chk.dataset.courseId);
+            else set.delete(chk.dataset.courseId);
+            renderYearsTab(container);
+            updateHUDAndIsland();
+          });
+        });
+      }
+
+      // ---------- TAB 3: 6 DOMAINS & 6選3 + 2 DESIGNATED ----------
+      function renderDomainsTab(container) {
+        const c = calcCredits();
+        container.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-[#0f2c44] text-white space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-amber-300">系訂專業必選修（共 15 學分）</span>
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-full ${c.coreCount >= 3 && c.totalDesigCourses >= 2 ? 'bg-emerald-500 text-white' : 'bg-white/15 text-sky-100'}">
+                核心 ${c.coreCount}/3 · 指定 ${c.totalDesigCourses}/2
+              </span>
+            </div>
+            <p class="text-[11px] text-sky-100/85 leading-relaxed">
+              113 學年度規定：從 6 門核心課<strong>至少必選 3 門（9 學分）</strong>，並<strong>加修 2 門對應領域指定課程（6 學分）</strong>，合計 15 學分。
+            </p>
+          </div>
+
+          <div class="space-y-2.5">
+            ${DOMAINS.map(d => {
+              const isCorePicked = state.selectedCores.has(d.id);
+              const isFocused = state.selectedDomainId === d.id;
+              const isRec = state.recommendedDomains.includes(d.id);
+              const desigCount = state.designatedCounts[d.id];
+              return `
+                <article class="p-3.5 rounded-2xl border transition ${isFocused ? 'bg-sky-50/90 border-sky-400 shadow-md' : isCorePicked ? 'bg-emerald-50/60 border-emerald-300' : 'bg-white border-slate-200'}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background:${d.color}"></span>
+                        <h4 class="text-xs font-extrabold text-[#0f2c44]">${d.name}</h4>
+                        <span class="text-[10px] text-slate-400">· ${d.landmark}</span>
+                        ${isRec ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">羅盤推薦</span>' : ''}
+                      </div>
+                      <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">${d.desc}</p>
+                    </div>
+                    <button type="button" data-focus-domain="${d.id}" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-sky-100 text-slate-700 shrink-0 cursor-pointer">
+                      📍 高亮建築
+                    </button>
+                  </div>
+
+                  <div class="mt-3 pt-2.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" data-toggle-core="${d.id}" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border cursor-pointer ${isCorePicked ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-[#0f2c44] border-slate-300 hover:border-[#ef7b45]'}">
+                      ${isCorePicked ? '✓ 已選核心：' : '＋ 選核心：'}${d.core} (3)
+                    </button>
+
+                    <div class="flex items-center gap-1.5 text-[11px]">
+                      <span class="text-slate-500 font-semibold">指定課(3)：</span>
+                      <button type="button" data-desig-dec="${d.id}" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">−</button>
+                      <span class="font-extrabold text-[#0f2c44] w-5 text-center">${desigCount}</span>
+                      <button type="button" data-desig-inc="${d.id}" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">＋</button>
+                    </div>
+                  </div>
+
+                  <div class="mt-2 flex flex-wrap gap-1">
+                    ${d.foundations.map(f => `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${f}</span>`).join('')}
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        container.querySelectorAll('[data-focus-domain]').forEach(btn => {
+          btn.addEventListener('click', () => focusDomain(btn.dataset.focusDomain, false));
+        });
+
+        container.querySelectorAll('[data-toggle-core]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.toggleCore;
+            if (state.selectedCores.has(id)) state.selectedCores.delete(id);
+            else state.selectedCores.add(id);
+            renderDomainsTab(container);
+            updateHUDAndIsland();
+          });
+        });
+
+        container.querySelectorAll('[data-desig-dec]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.desigDec;
+            state.designatedCounts[id] = Math.max(0, state.designatedCounts[id] - 1);
+            renderDomainsTab(container);
+            updateHUDAndIsland();
+          });
+        });
+
+        container.querySelectorAll('[data-desig-inc]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.desigInc;
+            state.designatedCounts[id] = Math.min(4, state.designatedCounts[id] + 1);
+            renderDomainsTab(container);
+            updateHUDAndIsland();
+          });
+        });
+      }
+
+      // ---------- TAB 4: ELECTIVES SIMULATOR & 137 GRADUATION CHECK ----------
+      function renderCreditsTab(container) {
+        const c = calcCredits();
+        const e = state.electives;
+
+        const checkItem = (label, current, target, ok) => `
+          <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0 text-xs">
+            <span class="font-bold text-slate-700">${label}</span>
+            <span class="font-extrabold ${ok ? 'text-emerald-600' : 'text-amber-600'}">
+              ${ok ? '✓ ' : ''}${current} / ${target}
+            </span>
+          </div>
+        `;
+
+        container.innerHTML = `
+          <!-- Electives Simulator -->
+          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-[#0f2c44]">🎛 選修學分模擬器（最低 27 學分）</h3>
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-full ${c.validElectiveTotal >= 27 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                採計 ${c.validElectiveTotal} 學分
+              </span>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <div class="flex justify-between font-bold text-slate-700 mb-1">
+                  <span>系訂專業選修</span>
+                  <span>${e.dept} 學分</span>
+                </div>
+                <input type="range" id="rng-dept" min="0" max="36" value="${e.dept}" class="w-full accent-[#0f2c44]" />
+              </div>
+
+              <div>
+                <div class="flex justify-between font-bold text-slate-700 mb-1">
+                  <span>外系選修（電資學院內）</span>
+                  <span>${e.eecsOut} 學分</span>
+                </div>
+                <input type="range" id="rng-eecs" min="0" max="15" value="${e.eecsOut}" class="w-full accent-sky-600" />
+              </div>
+
+              <div>
+                <div class="flex justify-between font-bold text-slate-700 mb-1">
+                  <span>外系選修（電資學院外｜上限 6）</span>
+                  <span class="${e.otherOut > 6 ? 'text-rose-600' : ''}">${e.otherOut} 學分</span>
+                </div>
+                <input type="range" id="rng-other" min="0" max="12" value="${e.otherOut}" class="w-full accent-amber-500" />
+              </div>
+
+              <div>
+                <div class="flex justify-between font-bold text-slate-700 mb-1">
+                  <span>日文選修（專業選修採計上限 4）</span>
+                  <span class="${e.japanese > 4 ? 'text-rose-600' : ''}">${e.japanese} 學分</span>
+                </div>
+                <input type="range" id="rng-jp" min="0" max="8" value="${e.japanese}" class="w-full accent-indigo-500" />
+              </div>
+            </div>
+
+            ${c.alerts.length ? `
+              <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+                ${c.alerts.map(a => `<div class="text-[11px] font-bold text-rose-700">⚠️ ${a}</div>`).join('')}
+              </div>
+            ` : `
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+                ✓ 選修配置符合外系總上限 12、院外上限 6、日文上限 4 規定！
+              </div>
+            `}
+          </div>
+
+          <!-- Graduation Thresholds -->
+          <div class="p-4 rounded-2xl bg-amber-50/85 border border-amber-200 space-y-2.5">
+            <h3 class="text-xs font-extrabold text-amber-900">🏅 畢業門檻檢核</h3>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-amber-200 cursor-pointer text-xs font-bold">
+                <input type="checkbox" id="chk-eng" class="w-4 h-4 accent-amber-600" ${state.thresholds.eng ? 'checked' : ''} />
+                <span>英文門檻</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-amber-200 cursor-pointer text-xs font-bold">
+                <input type="checkbox" id="chk-swim" class="w-4 h-4 accent-amber-600" ${state.thresholds.swim ? 'checked' : ''} />
+                <span>游泳門檻</span>
+              </label>
+            </div>
+            <label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-amber-200 cursor-pointer text-xs font-bold">
+              <input type="checkbox" id="chk-sustain" class="w-4 h-4 accent-amber-600" ${state.thresholds.genSustain ? 'checked' : ''} />
+              <span>博雅「跨域永續」至少 2 學分（各領域至多 4 學分）</span>
+            </label>
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-amber-200 text-xs">
+              <span class="font-bold text-slate-700">體育課程（四學期 0 學分）</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="pe-minus" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">−</button>
+                <span class="font-extrabold text-amber-800 w-8 text-center">${state.thresholds.pe}/4</span>
+                <button type="button" id="pe-plus" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">＋</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 137 Graduation Checklist -->
+          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
+            <h3 class="text-sm font-extrabold text-[#0f2c44] mb-1">📋 137 畢業資格總覽</h3>
+            ${checkItem('共同教育課程', `${c.common} 學分`, '28 學分', c.common >= 28)}
+            ${checkItem('系訂專業必修', `${c.req} 學分`, '67 學分', c.req >= 67)}
+            ${checkItem('系訂專業必選修 (6選3 + 2指定)', `${c.coreCounted} 學分`, '15 學分', c.coreCount >= 3 && c.totalDesigCourses >= 2)}
+            ${checkItem('系訂專業選修 (合規採計)', `${c.validElectiveTotal} 學分`, '27 學分', c.validElectiveTotal >= 27)}
+            ${checkItem('畢業門檻 (英文/游泳/體育/永續)', c.allThresholdsMet ? '已達標' : '未完成', '全數通過', c.allThresholdsMet)}
+
+            <div class="mt-3 p-3 rounded-xl ${c.gradReady ? 'bg-emerald-600 text-white' : 'bg-[#0f2c44] text-white'} flex items-center justify-between">
+              <span class="text-xs font-bold">${c.gradReady ? '🎉 恭喜！已達畢業啟航門檻' : '距離 137 學分尚差'}</span>
+              <span class="text-base font-extrabold">${c.gradReady ? `${c.total} 學分` : `${Math.max(0, 137 - c.total)} 學分`}</span>
+            </div>
+          </div>
+        `;
+
+        const bindRange = (id, key) => {
+          const el = container.querySelector(id);
+          if (!el) return;
+          el.addEventListener('input', ev => {
+            state.electives[key] = Number(ev.target.value);
+            renderCreditsTab(container);
+            updateHUDAndIsland();
+          });
+        };
+        bindRange('#rng-dept', 'dept');
+        bindRange('#rng-eecs', 'eecsOut');
+        bindRange('#rng-other', 'otherOut');
+        bindRange('#rng-jp', 'japanese');
+
+        container.querySelector('#chk-eng').addEventListener('change', ev => { state.thresholds.eng = ev.target.checked; renderCreditsTab(container); updateHUDAndIsland(); });
+        container.querySelector('#chk-swim').addEventListener('change', ev => { state.thresholds.swim = ev.target.checked; renderCreditsTab(container); updateHUDAndIsland(); });
+        container.querySelector('#chk-sustain').addEventListener('change', ev => { state.thresholds.genSustain = ev.target.checked; renderCreditsTab(container); updateHUDAndIsland(); });
+        container.querySelector('#pe-minus').addEventListener('click', () => { state.thresholds.pe = Math.max(0, state.thresholds.pe - 1); renderCreditsTab(container); updateHUDAndIsland(); });
+        container.querySelector('#pe-plus').addEventListener('click', () => { state.thresholds.pe = Math.min(4, state.thresholds.pe + 1); renderCreditsTab(container); updateHUDAndIsland(); });
+      }
+
+      // =========================================================
+      // 8. ISLAND HOTSPOT & DOCK INTERACTIONS
+      // =========================================================
+      function focusDomain(domainId, switchTab = true) {
+        const d = DOMAINS.find(x => x.id === domainId);
+        if (!d) return;
+        state.selectedDomainId = domainId;
+        state.chairContext = {
+          title: `${d.name}｜${d.landmark}`,
+          text: d.chairTip
+        };
+        document.getElementById('island-focus-label').textContent = `目前聚焦：${d.name}（核心：${d.core}）`;
+        if (switchTab) setActiveTab('domains');
+        else {
+          renderInspector();
+          updateHUDAndIsland();
+        }
+      }
+
+      function focusYear(year) {
+        state.selectedYear = year;
+        state.selectedDomainId = null;
+        const yearTips = [
+          '大一是打底關鍵！微積分、普通物理、程式設計與交換電路是後續所有領域的共通語言，也別忘了人工智慧概論與海洋科學概論。',
+          '大二進入電機核心！電路學、電子學(一/二)、電磁學、電磁波、機率學與訊號與系統會把知識連成一張網。',
+          '大三開始分流與實作！除了電子學(三)，請把握「六選三核心 + 2 門指定課」，並在大三下展開「專題研究(Ⅰ)」。',
+          '大四最後衝刺！完成「專題研究(Ⅱ)」，檢查 137 畢業學分、外系上限與英文／游泳／體育門檻，準備揚帆啟航！'
+        ];
+        state.chairContext = {
+          title: `大${['一', '二', '三', '四'][year - 1]}修課指南`,
+          text: yearTips[year - 1]
+        };
+        document.getElementById('island-focus-label').textContent = `目前聚焦：大${['一', '二', '三', '四'][year - 1]}修課背包`;
+        setActiveTab('years');
+      }
+
+      function focusChair() {
+        state.selectedDomainId = null;
+        state.chairContext = {
+          title: '系主任導覽室',
+          text: '不知道怎麼挑「六選三」嗎？直接在下方完成 3 題電機領域羅盤測驗，或點選常見修課 Q&A，我會即時為你解答！'
+        };
+        document.getElementById('island-focus-label').textContent = '目前聚焦：系主任導覽室';
+        setActiveTab('chair');
+      }
+
+      document.querySelectorAll('.island-hotspot').forEach(node => {
+        node.addEventListener('click', () => {
+          const type = node.dataset.type;
+          const id = node.dataset.id;
+          if (type === 'domain') focusDomain(id, true);
+          else if (type === 'year') focusYear(Number(id));
+          else if (type === 'chair') focusChair();
+        });
+      });
+
+      document.querySelectorAll('.dock-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.dock;
+          if (target === 'chair') focusChair();
+          else if (target.startsWith('year-')) focusYear(Number(target.split('-')[1]));
+        });
+      });
+
+      // Top-bar & Dock: Toggle Beams
+      function handleToggleBeams() {
+        state.showBeams = !state.showBeams;
+        updateHUDAndIsland();
+        showToast(state.showBeams ? '✨ 關聯光束已開啟' : '關聯光束已關閉');
+      }
+      document.getElementById('btn-toggle-beams').addEventListener('click', handleToggleBeams);
+      document.getElementById('dock-beams').addEventListener('click', handleToggleBeams);
+
+      document.getElementById('dock-reset').addEventListener('click', () => {
+        state.selectedDomainId = null;
+        document.getElementById('island-focus-label').textContent = '全景模式：點擊島上建築、學生或系主任探索';
+        updateHUDAndIsland();
+      });
+
+      // Inspector Tab Bar
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+      });
+
+      // Top-bar: Simulate Junior Preset / Reset Toggle
+      document.getElementById('btn-simulate').addEventListener('click', () => {
+        if (!state.isSimulated) {
+          state.isSimulated = true;
+          COMMON_COURSES.filter(c => c.year <= 2 || (c.year === 3 && c.term === 1)).forEach(c => state.checkedCommon.add(c.id));
+          REQUIRED_COURSES.filter(c => c.year <= 2 || (c.year === 3 && c.term === 1)).forEach(c => state.checkedReq.add(c.id));
+          state.thresholds = { eng: true, swim: true, pe: 4, genSustain: true };
+          state.selectedCores = new Set(['information', 'control', 'communication']);
+          state.designatedCounts = { information: 1, control: 0, communication: 0, electromagnetics: 0, power: 0, 'solid-state': 0 };
+          state.electives = { dept: 12, eecsOut: 4, otherOut: 2, japanese: 4 };
+          state.showBeams = true;
+          showToast('⚡ 已套用大三生試算範例，燈塔與雷達已點亮！');
+        } else {
+          state.isSimulated = false;
+          state.checkedCommon.clear();
+          state.checkedReq.clear();
+          state.thresholds = { eng: false, swim: false, pe: 0, genSustain: false };
+          state.selectedCores.clear();
+          state.designatedCounts = { information: 0, electromagnetics: 0, control: 0, power: 0, communication: 0, 'solid-state': 0 };
+          state.electives = { dept: 0, eecsOut: 0, otherOut: 0, japanese: 0 };
+          showToast('↺ 已重置所有修課進度');
+        }
+        renderInspector();
+        updateHUDAndIsland();
+      });
+
+      // =========================================================
+      // 9. MODALS & BLUEPRINT EXPORT
+      // =========================================================
+      const diffModal = document.getElementById('diff-modal');
+      const bpModal = document.getElementById('blueprint-modal');
+
+      function openModal(modal) {
+        modal.classList.add('is-open');
+      }
+      function closeModal(modal) {
+        modal.classList.remove('is-open');
+      }
+
+      document.getElementById('btn-open-diff').addEventListener('click', () => openModal(diffModal));
+      document.getElementById('close-diff-modal').addEventListener('click', () => closeModal(diffModal));
+      document.getElementById('close-diff-bottom').addEventListener('click', () => closeModal(diffModal));
+      diffModal.addEventListener('click', e => { if (e.target === diffModal) closeModal(diffModal); });
+
+      function buildBlueprintText() {
+        const c = calcCredits();
+        const pickedCores = DOMAINS.filter(d => state.selectedCores.has(d.id)).map(d => `${d.core} (${d.name})`);
+        return [
+          '=== 國立臺灣海洋大學電機工程學系｜137 學分畢業藍圖 (113學年度) ===',
+          `目前總進度：${c.total} / 137 學分 (${c.pct}%)`,
+          `1. 共同教育課程：${c.common} / 28 學分`,
+          `2. 系訂專業必修：${c.req} / 67 學分`,
+          `3. 系訂專業必選修：${c.coreCounted} / 15 學分（核心已選 ${c.coreCount}/3，指定課 ${c.totalDesigCourses}/2）`,
+          `   已選核心：${pickedCores.length ? pickedCores.join('、') : '尚未選擇'}`,
+          `4. 選修採計學分：${c.validElectiveTotal} / 27 學分（系內 ${state.electives.dept}、外系採計 ${c.validOutTotal}、日文採計 ${c.validJp}）`,
+          `5. 畢業門檻：英文(${state.thresholds.eng ? '通過' : '未通過'}) / 游泳(${state.thresholds.swim ? '通過' : '未通過'}) / 體育(${state.thresholds.pe}/4) / 博雅跨域永續(${state.thresholds.genSustain ? '符合' : '未勾選'})`,
+          c.alerts.length ? `⚠️ 選修提醒：${c.alerts.join('；')}` : '✓ 選修配置符合上限規定',
+          '',
+          '※ 本規劃供自主探索試算，實際開課與畢業規定請依入學年度及海大電機系辦公告為準。'
+        ].join('\n');
+      }
+
+      document.getElementById('btn-open-blueprint').addEventListener('click', () => {
+        const c = calcCredits();
+        const pickedCores = DOMAINS.filter(d => state.selectedCores.has(d.id));
+        document.getElementById('blueprint-content').innerHTML = `
+          <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-sky-800">目前總進度</div>
+              <div class="text-2xl font-extrabold text-[#0f2c44]">${c.total} <span class="text-sm font-semibold text-slate-500">/ 137 學分</span></div>
+            </div>
+            <div class="text-3xl font-extrabold text-[#ef7b45]">${c.pct}%</div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">共同教育</div><div class="font-extrabold text-[#0f2c44]">${c.common} / 28</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">專業必修</div><div class="font-extrabold text-[#0f2c44]">${c.req} / 67</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">必選修</div><div class="font-extrabold text-[#0f2c44]">${c.coreCounted} / 15</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">專業選修</div><div class="font-extrabold text-[#0f2c44]">${c.validElectiveTotal} / 27</div></div>
+          </div>
+
+          <div class="p-4 rounded-2xl border border-slate-200 space-y-2">
+            <h3 class="text-xs font-extrabold text-[#0f2c44]">已選六選三核心與探索領域（指定課 ${c.totalDesigCourses}/2 門）</h3>
+            <div class="flex flex-wrap gap-1.5">
+              ${pickedCores.length ? pickedCores.map(d => `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✓ ${d.core}（${d.name}）</span>`).join('') : '<span class="text-xs text-slate-400">尚未選擇核心課程</span>'}
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl border border-slate-200 space-y-1.5 text-xs">
+            <h3 class="font-extrabold text-[#0f2c44] mb-1">門檻與選修合規檢核</h3>
+            <div>• 英文畢業門檻：${state.thresholds.eng ? '✅ 已達標' : '⏳ 未完成'}</div>
+            <div>• 游泳畢業門檻：${state.thresholds.swim ? '✅ 已達標' : '⏳ 未完成'}</div>
+            <div>• 體育四學期：${state.thresholds.pe >= 4 ? '✅ 已達標 (4/4)' : `⏳ 目前 ${state.thresholds.pe}/4`}</div>
+            <div>• 博雅跨域永續：${state.thresholds.genSustain ? '✅ 已符合' : '⏳ 未勾選'}</div>
+            <div>• 選修合規狀態：${c.alerts.length ? `⚠️ ${c.alerts.join('；')}` : '✅ 符合外系與日文上限規定'}</div>
+          </div>
+        `;
+        openModal(bpModal);
+      });
+
+      document.getElementById('close-blueprint-modal').addEventListener('click', () => closeModal(bpModal));
+      document.getElementById('close-blueprint-bottom').addEventListener('click', () => closeModal(bpModal));
+      bpModal.addEventListener('click', e => { if (e.target === bpModal) closeModal(bpModal); });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeModal(diffModal);
+          closeModal(bpModal);
+        }
+      });
+
+      // Copy blueprint text using textarea fallback (iframe-safe)
+      document.getElementById('btn-copy-blueprint').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = buildBlueprintText();
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('📋 已複製畢業藍圖文字內容！');
+        } catch (err) {
+          showToast('複製失敗，請改用下載 .txt 藍圖');
+        }
+        document.body.removeChild(ta);
+      });
+
+      // Download UTF-8 BOM .txt blueprint
+      document.getElementById('btn-download-blueprint').addEventListener('click', () => {
+        const blob = new Blob(['\ufeff', buildBlueprintText()], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '海大電機_137畢業藍圖.txt';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast('⬇ 已下載《海大電機_137畢業藍圖.txt》');
+      });
+
+      document.getElementById('btn-print-blueprint').addEventListener('click', () => window.print());
+
+      // =========================================================
+      // 10. INITIALIZE APP
+      // =========================================================
+      renderInspector();
+      updateHUDAndIsland();
+    });
+  </script>
+</body>
+</html>
